@@ -19,14 +19,15 @@ preview=dest/'CastleSolo_v0.8.0-beta_preview.html'
 preview.write_text(html,'utf8')
 for i,name in [(30,'battle'),(31,'stats'),(34,'gems'),(35,'supplies')]:
     shutil.copyfile(w/'test-out'/f'panel{i}.png',w/'docs'/(name+'.png'))
-payload={'BepInEx/plugins/CastleSolo.dll':w/'out/CastleSolo.dll',
+payload={'DISCLAIMER.md':w/'DISCLAIMER.md',
+         'BepInEx/plugins/CastleSolo.dll':w/'out/CastleSolo.dll',
          'CastleSolo/CastleSoloRestore.exe':w/'out/CastleSoloRestore.exe',
          'CastleSolo/README.md':w/'docs/GUIDE.md',
          'CastleSolo/CHANGELOG.md':w/'CHANGELOG.md',
          'CastleSolo/preview.html':preview}
 def digest(f):return sha256(f.read_bytes()).hexdigest()
 manifest=''.join(digest(path)+'  '+name+'\n' for name,path in payload.items())
-package=dest/'CastleSolo_v0.8.0-beta.zip'
+package=dest/'CastleSolo_v0.8.0-beta-r1.zip'
 with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
     for name,path in payload.items():z.write(path,name)
     z.writestr('SHA256SUMS.txt',manifest)
@@ -34,5 +35,5 @@ with zipfile.ZipFile(package) as z:
     assert z.testzip() is None and set(z.namelist())==set(payload)|{'SHA256SUMS.txt'}
     for name,path in payload.items():assert z.read(name)==path.read_bytes()
     assert z.read('SHA256SUMS.txt').decode()==manifest
-(dest/'SHA256SUMS.txt').write_bytes((digest(package)+'  '+package.name+'\n').encode())
+(dest/'SHA256SUMS-r1.txt').write_bytes((digest(package)+'  '+package.name+'\n').encode())
 print(digest(package),package.name)

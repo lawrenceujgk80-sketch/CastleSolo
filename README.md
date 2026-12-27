@@ -2,9 +2,13 @@
 
 Windows x64 单人冒险辅助面板。可在营地预览装备、宝藏和灵魂石搭配，在单人战斗中使用补给与实时统计。按 **F10** 开关面板。
 
-**[下载 v0.8.0 Beta 插件包](https://github.com/lawrenceujgk80-sketch/CastleSolo/releases/download/v0.8.0-beta/CastleSolo_v0.8.0-beta.zip)** · [安装与使用](docs/GUIDE.md) · [更新说明](CHANGELOG.md) · [发布页](https://github.com/lawrenceujgk80-sketch/CastleSolo/releases/tag/v0.8.0-beta)
+## 免责声明
 
-> 非官方测试版，仅用于个人单人冒险。请先备份存档，使用独立进度测试。切换联机前请退出游戏并移走插件。插件包不含游戏、存档或 BepInEx。
+CastleSolo 是非官方测试插件，仅供个人离线单人冒险。修改物品或清怪可能导致进度丢失、存档损坏或游戏崩溃。请先独立备份，使用单独进度测试。联机前请退出游戏并移走插件。 **[阅读完整免责声明](DISCLAIMER.md)**
+
+**[下载 v0.8.0 Beta 插件包（r1）](https://github.com/lawrenceujgk80-sketch/CastleSolo/releases/download/v0.8.0-beta/CastleSolo_v0.8.0-beta-r1.zip)** · [安装与使用](docs/GUIDE.md) · [更新说明](CHANGELOG.md) · [发布页](https://github.com/lawrenceujgk80-sketch/CastleSolo/releases/tag/v0.8.0-beta)
+
+> r1 只补充免责声明与文档，插件和还原助手未变。已安装原公开测试版的用户无需重装。插件包不含游戏、存档或 BepInEx。
 
 | 整套灵魂石 | 道具补给 |
 | --- | --- |

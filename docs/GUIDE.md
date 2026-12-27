@@ -1,11 +1,15 @@
 # CastleSolo v0.8.0 Beta 安装与使用
 
+## 免责声明
+
+CastleSolo 是非官方测试插件，仅供个人离线单人冒险。修改物品或清怪可能导致进度丢失、存档损坏或游戏崩溃。请先独立备份，使用单独进度测试。联机前请退出游戏并移走插件。 [阅读完整免责声明](../DISCLAIMER.md)
+
 ## 先备份，再安装
 
 1. 确认是 Steam Windows x64 版《失落城堡 2》。从 Steam 库打开游戏的本地文件夹，找到 `LostCastle2.exe`。退出游戏并等待云同步结束。
 2. 将 `%USERPROFILE%\AppData\LocalLow\HunterStudio\LostCastle2\DataFile\GameData` 整个文件夹复制到独立备份位置。建议用独立进度试用。
 3. 如果已经安装了兼容的 BepInEx Unity IL2CPP x64，可跳至第 4 步。否则从 [BepInEx 官方构建页](https://builds.bepinex.dev/projects/bepinex_be) 选择 Unity.IL2CPP 的 win-x64 版本。本次编译使用 6.0.0-be.794。解压到游戏根目录，先启动到主菜单再退出，等待框架生成 interop 文件。
-4. 解压 `CastleSolo_v0.8.0-beta.zip`。将其中的 `BepInEx` 与 `CastleSolo` 文件夹合并到游戏根目录。升级时先把旧的 `CastleSolo.dll` 备份到插件目录外，避免同时加载多个版本。
+4. 解压 `CastleSolo_v0.8.0-beta-r1.zip`。将其中的 `BepInEx` 与 `CastleSolo` 文件夹合并到游戏根目录，并一同复制包内的 `DISCLAIMER.md` 以便离线查阅。升级时先把旧的 `CastleSolo.dll` 备份到插件目录外，避免同时加载多个版本。
 5. 检查 `BepInEx\plugins\CastleSolo.dll` 和 `CastleSolo\CastleSoloRestore.exe` 是否就位。启动游戏，进入单人营地后按 **F10**，首次等待约 4 秒。只想预览时可直接打开包里的 `CastleSolo\preview.html`。
 
 ## 停用和排查

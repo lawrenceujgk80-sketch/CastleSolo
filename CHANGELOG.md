@@ -1,6 +1,12 @@
 # CastleSolo v0.8.0 Beta
 
-《失落城堡 2》Windows x64 单人冒险插件首次公开测试。适配 Steam 构建 27646781。请先备份存档，使用独立进度测试。
+## 免责声明
+
+CastleSolo 是非官方测试插件，仅供个人离线单人冒险。修改物品或清怪可能导致进度丢失、存档损坏或游戏崩溃。请先独立备份，使用单独进度测试。联机前请退出游戏并移走插件。 **[阅读完整免责声明](https://github.com/lawrenceujgk80-sketch/CastleSolo/blob/main/DISCLAIMER.md)**
+
+**[下载含免责声明的 r1 插件包](https://github.com/lawrenceujgk80-sketch/CastleSolo/releases/download/v0.8.0-beta/CastleSolo_v0.8.0-beta-r1.zip)** · [校验文件](https://github.com/lawrenceujgk80-sketch/CastleSolo/releases/download/v0.8.0-beta/SHA256SUMS-r1.txt)
+
+《失落城堡 2》Windows x64 单人冒险插件，适配 Steam 构建 27646781。r1 仅补充免责声明与文档，插件和还原助手与原公开测试包完全相同，已安装的用户无需重装。原包及其校验文件保留供核对。
 
 ## 本版功能
 
@@ -22,6 +28,6 @@
 
 ## 安装
 
-下载 **CastleSolo_v0.8.0-beta.zip**。需要 BepInEx Unity IL2CPP x64。完全退出游戏后，将包内两个文件夹合并到游戏根目录。进入单人营地按 **F10**，首次识别约需 4 秒。
+下载 **CastleSolo_v0.8.0-beta-r1.zip**。需要 BepInEx Unity IL2CPP x64。完全退出游戏后，将包内两个文件夹合并到游戏根目录。进入单人营地按 **F10**，首次识别约需 4 秒。
 
-[安装与使用教程](https://github.com/lawrenceujgk80-sketch/CastleSolo/blob/v0.8.0-beta/docs/GUIDE.md) · [问题反馈](https://github.com/lawrenceujgk80-sketch/CastleSolo/issues)
+[安装与使用教程](https://github.com/lawrenceujgk80-sketch/CastleSolo/blob/main/docs/GUIDE.md) · [问题反馈](https://github.com/lawrenceujgk80-sketch/CastleSolo/issues)
