@@ -1,0 +1,54 @@
+
+    static Graphics g;
+    static int hits;
+    static Bitmap frame;
+    static Color C(int n){return Color.FromArgb(255,(n>>16)&255,(n>>8)&255,n&255);}
+    static void Tile(int x,int y,int w,int h,int col,int line=0){
+        if(w<1||h<1)return;
+        if(w<14||h<14){using(var brush=new SolidBrush(C(col)))g.FillRectangle(brush,x,y,w,h);return;}
+        using(var path=new GraphicsPath()){
+            int d=12;
+            path.AddArc(x,y,d,d,180,90);path.AddArc(x+w-d-1,y,d,d,270,90);
+            path.AddArc(x+w-d-1,y+h-d-1,d,d,0,90);path.AddArc(x,y+h-d-1,d,d,90,90);path.CloseFigure();
+            using(var brush=new SolidBrush(C(col)))g.FillPath(brush,path);
+            if(line!=0)using(var p=new Pen(C(line)))g.DrawPath(p,path);
+        }
+    }
+    static void Glyph(int x,int y,int size,int idx,int col){
+        foreach(string l in Symbols[idx].Split('|')){
+            var nums=l.Split(' ').Select(float.Parse).ToArray();
+            var a=new PointF[nums.Length/2];
+            for(int i=0;i<a.Length;i++)a[i]=new PointF(x+size*nums[i*2]/24,y+size*nums[i*2+1]/24);
+            using(var p=new Pen(C(col),size*1.9f/24)){p.LineJoin=LineJoin.Round;p.StartCap=p.EndCap=LineCap.Round;g.DrawLines(p,a);}
+        }
+    }
+    static int WidthOf(string text,int s){using(var font=new Font("Microsoft YaHei UI",s,FontStyle.Regular,GraphicsUnit.Pixel))return (int)Math.Ceiling(g.MeasureString(text,font,1000,StringFormat.GenericTypographic).Width);}
+    static void Txt(int x,int y,int w,int h,string text,int size,int col,int align=0,bool bold=false,bool wrap=false){
+        if(string.IsNullOrEmpty(text))return;
+        using(var b=new SolidBrush(C(col)))using(var sf=new StringFormat(StringFormat.GenericTypographic)){
+            sf.Alignment=align==1?StringAlignment.Center:align==2?StringAlignment.Far:StringAlignment.Near;
+            sf.LineAlignment=StringAlignment.Center;
+            if(!wrap)sf.FormatFlags|=StringFormatFlags.NoWrap;
+            while(true){
+                using(var f=new Font("Microsoft YaHei UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel)){
+                    var measured=g.MeasureString(text,f,wrap?w:2000,sf);
+                    if(measured.Width>w+.5f||measured.Height>h+1){
+                        if(size>11){size--;continue;}
+                        Console.WriteLine("TEXT CHECK "+text);
+                    }
+                    g.DrawString(text,f,b,new RectangleF(x,y,w,h),sf);
+                    break;
+                }
+            }
+        }
+    }
+    static bool Hover(int x,int y,int w,int h){return false;}
+    static List<Rectangle> buttons=new List<Rectangle>();
+    static bool Hit(int x,int y,int w,int h,bool enabled){
+        var r=new Rectangle(x,y,w,h);
+        if(x<0||y<0||x+w>W||y+h>H||buttons.Any(b=>b.IntersectsWith(r)))throw new Exception("bounds "+r);
+        buttons.Add(r);hits++;return false;
+    }
+    static string Field(int x,int y,int w,int h,string v,string id){Hit(x,y,w,h,true);Txt(x+5,y,w-10,h,v,14,Text);return v;}
+    static bool Focused(string id){return false;}
+    static void DragTitle(){}

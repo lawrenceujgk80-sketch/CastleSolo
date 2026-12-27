@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using Entry=LC2.Power.PowerEntry;
+using Entries=Il2CppSystem.Collections.Generic.List<LC2.Power.PowerEntry>;
+namespace LC2.Power{
+ public class PowerEntry{
+   public string mPowerType;public int mLevel=1;
+   public PowerEntry(string k){mPowerType=k;}
+   public PowerEntry(PowerEntry x){mPowerType=x.mPowerType;}
+   public string GetIntroText(Player player){return "暴击率提升 10%";}
+   public string GetNameText(){return mPowerType;}
+ }
+}
+namespace LC2 {
+ public enum ItemRareType{Lowest,BelowNormal,Normal,Rare,Epic,Legend}
+ public enum ArmorType{Light,Heavy,Cloth}
+ public enum EquipmentStatValueType{None,InterAtk=3,InterMaxHp=4,InterMaxHpRate=9,InterMaxMp=10,InterSpdRate=11,InterSkillAtkRate=12,InterCrit=13,InterCritDamageRate=14,InterAtkSpdRate=15,InterSummonAtkRate=16,InterDef=17,InterHeavyAtkRate=18,InterFireAtk=30,InterIceAtk=31,InterPoisonAtk=32,InterElectricAtk=33}
+ public class EquipmentUpgradeableData {public string SkillTypeStr="test";
+    public EquipmentStatValueType MainStatType=EquipmentStatValueType.InterAtk,SubStatType;
+    public float MainStatValue=40,SubStatValue;
+ }
+ public static class WeaponTypeExtensions{public static string GetLocNameText(string w){return w;}}
+ public static class PassivePropsClassificationExtensions{public static string NameText(string n){return n;}}
+ public class Classification {public string mClassification="元素";}
+ public class ItemRuntimeData {public ItemData Data;
+    public T TryCast<T>() where T:class{return this as T;}
+    public ItemLevel CurItemLevel,MaxItemLevel=(ItemLevel)5;
+    public ItemRareType CurItemRare;
+    public void SetCurItemLevel(ItemLevel x){CurItemLevel=x;}
+    public void SetCurRareType(ItemRareType x){CurItemRare=x;}
+ }
+ public class WeaponRuntimeData:ItemRuntimeData{
+    public Entries PerkEntryList=new Entries{new Entry("默认")};
+    public bool IsSlotRandomPerkValid(Entry e,int i,bool guard){return i==0;}
+    public void SetPerk(int i,Entry e){PerkEntryList[i]=e;}
+ }
+ public class Item {
+    public bool IsDiscarding;public IntPtr Pointer=new IntPtr(35);
+    public ItemRuntimeData RuntimeData=new ItemRuntimeData();
+    public bool IsCanUpgradeLevel(){return (int)RuntimeData.CurItemLevel<5;}
+    public void EquipmentUpgrade(int n){RuntimeData.CurItemLevel=(ItemLevel)((int)RuntimeData.CurItemLevel+n);}
+ }
+ public class Weapon:Item{public SkillMock SkillLogic=new SkillMock();} public class Armor:Item{}
+ public partial class ItemData{
+    public bool access=true;
+    public int ItemRareTypeFlag=60;
+    public ItemLevel ItemBaseLevel=(ItemLevel)1;
+    public string IntroText="这是示例效果。游戏会显示这件物品的实际说明。";
+    public string EffectIntroText(Player p){return IntroText;}
+    public string GetIntroText(Player p){return IntroText;}
+    public Entries Slot1RandomWeaponPerkList=new Entries{new Entry("烈焰")},Slot2RandomWeaponPerkList=new Entries(),Slot3RandomWeaponPerkList=new Entries();
+    public List<Classification> ClassificationDataList=new List<Classification>{new Classification()};
+    public ItemRuntimeData CreateItemRuntimeData(){return new WeaponRuntimeData();}
+    public T TryCast<T>() where T:class{return this as T;}
+ }
+ public class PassivePropsData:ItemData{
+    public Entry PowerEntry=new Entry("模拟宝藏");
+    public bool IsCanDiscard=true;public bool IsCurse,IsBless,IsFake;public int Red=1,Blue,Green;
+    public PassivePropsData(string id,string name):base(ItemType.PassiveProps,id,name){}
+ }
+ public class WeaponData:ItemData{
+    public string WeaponType="单手剑";
+    public Dictionary<ItemLevel,EquipmentUpgradeableData> EquipmentUpgradeableDataDic=new Dictionary<ItemLevel,EquipmentUpgradeableData>{{(ItemLevel)1,new EquipmentUpgradeableData()},{(ItemLevel)2,new EquipmentUpgradeableData()}};
+    public WeaponData(string id,string name):base(ItemType.Weapon,id,name){}
+ }
+ public class ArmorData:ItemData{
+    public ArmorType ArmorType=ArmorType.Light;
+    public Dictionary<ItemLevel,EquipmentUpgradeableData> EquipmentUpgradeableDataDic=new Dictionary<ItemLevel,EquipmentUpgradeableData>{{(ItemLevel)1,new EquipmentUpgradeableData()}};
+    public ArmorData(string id,string name):base(ItemType.Armor,id,name){}
+ }
+ public partial class BagSystem {
+    public enum CheckPickUpType {Succeed,WaitDropping,Full}
+    public int taken;
+    public List<Item> held=new List<Item>();
+    public List<Item> GetPassivePropsList(){return held;}
+    public void Discard(Item item,bool toStage,object callback){if(toStage)held.Remove(item);}
+    public CheckPickUpType result=CheckPickUpType.Succeed;
+    public CheckPickUpType GetPickUpType(Item item){return result;}
+    public bool TryPickUp(Item item,out Il2CppSystem.Collections.Generic.List<Item> dropped,bool discard,bool motion,object ignored){taken++;dropped=null;return true;}
+ }
+}

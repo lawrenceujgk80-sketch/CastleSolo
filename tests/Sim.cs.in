@@ -1,0 +1,503 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.Drawing.Drawing2D;
+using LC2;
+namespace UnityEngine {
+ public struct Vector3 {public float x,y,z;}
+ public static class Time {public static float unscaledTime;public static float timeScale=1;}
+ public static class Application {public static bool isFocused=true;}
+ namespace InputSystem {
+    public class Key{public bool wasPressedThisFrame,isPressed,wasReleasedThisFrame;}
+    public class Keyboard{
+        public static Keyboard current=new Keyboard();
+        public Key f6Key=new Key(),f7Key=new Key(),f8Key=new Key(),f9Key=new Key(),f10Key=new Key(),escapeKey=new Key();
+    }
+ }
+}
+namespace Il2CppSystem {
+ public class Nullable<T>{public T value;public Nullable(T v){value=v;}}
+}
+namespace Il2CppSystem.Collections.Generic {
+ public class List<T>:System.Collections.Generic.List<T>{}
+}
+namespace LC2 {
+ public enum GamePlayType{Single,OnlineMulti,LocalMulti}
+ public enum ItemType{Coin,Crystal,IronPowder,ExchangeStone,Refresh_WeaponArmor,Refresh_PassiveProp,PassiveProps,Armor,Weapon,UnKnownGem,ActiveProps,ExhaustProps,Food}
+ public partial class ItemData{
+    public ItemType ItemType;public bool IsCanDrop=true,IsFinished=true,unlocked=true;
+    public string ID,NameText,EffectNameText="";
+    public ItemData(ItemType t,string id,string title){ItemType=t;ID=id;NameText=title;}
+ }
+ public class ItemNetworkCtrl{public enum ItemOwnerType{All}}
+ public class DropItemMgr{public static bool IsDropItemUnlocked(ItemData d,Player p){return d.unlocked;}}
+ public class EntityDataAssetMgr{
+    public List<ItemData> data=new List<ItemData>();
+    public List<ItemData> GetItemDataListByType(ItemType t){return data.FindAll(d=>d.ItemType==t);}
+    public ItemData GetItemDataByID(ItemType t,string id){return data.Find(d=>d.ItemType==t && d.ID==id);}
+ }
+ public class UnKnownGemRuntimeData{public ItemData Data=new ItemData(ItemType.UnKnownGem,"gem","原石");}
+ public enum GemSlotType{Square,Circle,Triangle,Hexagon,Ancient}
+ public class GemSkillSheetAsset {
+    public class GemSkillData{
+        public string powerType,skillName;
+        public GemSlotType slotType;
+        public int skillMaxLevel=5;
+        public bool available=true;
+        public string GetNameText(){return skillName;}public string GetIntroText(Player p){return "生命上限提高 15 点";}
+    }
+ }
+ public class Gem {
+    public bool IsEmptyData,HaveMainSkill=true,HaveSubSkill=true;
+    public bool IsSelectCompose,favorite,worn;
+    public bool GetIsFavoriteGem(){return favorite;}
+    public class Data {
+        public IntPtr Pointer=new IntPtr(111);
+        public int mHashID;
+        public GemSlotType slotType;
+        public class GemEntryData{
+            public int mSkillLevel;public string mPowerType;
+            public GemEntryData(int level,string key){mSkillLevel=level;mPowerType=key;}
+        }
+        public GemEntryData MainPowerData=new GemEntryData(1,""),SubPowerData=new GemEntryData(1,"");
+    }
+    public object _mainPowerEntry,_subPowerEntry;
+    public Data data=new Data();
+    public Data GetData(){return data;}
+    public IntPtr Pointer{get{return new IntPtr(DataHashID);}}
+    public int DataHashID{get{return data.mHashID;}set{data.mHashID=value;}}
+    public int MainSkillLevel{get{return data.MainPowerData.mSkillLevel;}set{data.MainPowerData.mSkillLevel=value;}}
+    public int SubSkillLevel{get{return data.SubPowerData.mSkillLevel;}set{data.SubPowerData.mSkillLevel=value;}}
+    public string MainSkillPowerType{get{return data.MainPowerData.mPowerType;}set{data.MainPowerData.mPowerType=value;}}
+    public string SubSkillPowerType{get{return data.SubPowerData.mPowerType;}set{data.SubPowerData.mPowerType=value;}}
+    public GemSlotType SlotType{get{return data.slotType;}set{data.slotType=value;}}
+    public string MainSkillNameText{get{return GlobalManager.InscriptionMgr.sheet[MainSkillPowerType].skillName;}}
+    public string SubSkillNameText{get{return GlobalManager.InscriptionMgr.sheet[SubSkillPowerType].skillName;}}
+    public static int behavior;
+    public static Gem GenerateNewGemAndSaveIntoPlayerData(string x,int a,string y,int b){
+        var mgr=GlobalManager.InscriptionMgr;mgr.writes++;
+        var g=new Gem{MainSkillPowerType=x,SubSkillPowerType=y,MainSkillLevel=a,SubSkillLevel=behavior==3?1:b,
+                      DataHashID=behavior==2?1:mgr.InscriptionGemList.Count+1,SlotType=mgr.sheet[x].slotType};
+        if(behavior!=1)mgr.InscriptionGemList.Add(g);
+        return g;
+    }
+ }
+ public class DLCMgr {public bool CanClaimItem(ItemData item,Player p){return item.access;}public byte GetLocalPurchasedDlcMask(){return 7;}}
+ public class InscriptionMgr{
+    public class Data {public Il2CppSystem.Collections.Generic.List<GemSkillSheetAsset.GemSkillData> gemSkillDataSheet=new Il2CppSystem.Collections.Generic.List<GemSkillSheetAsset.GemSkillData>();}
+    public Data _gemSkillSheetData=new Data();
+    public int writes;public bool failRefresh;
+    public bool GetGemIsEquipInAnyRecord(int id){return InscriptionGemList.Find(g=>g.DataHashID==id).worn;}
+    public Gem.Data GetInscriptionGemData(int id){return InscriptionGemList.Find(g=>g.DataHashID==id).data;}
+    public void ClearGemListCache(){if(failRefresh){failRefresh=false;throw new Exception("test failure");}}
+    public List<Gem> InscriptionGemList=new List<Gem>();
+    public Dictionary<string,GemSkillSheetAsset.GemSkillData> sheet=new Dictionary<string,GemSkillSheetAsset.GemSkillData>();
+    public bool TryGetGemSkillData(string key,out GemSkillSheetAsset.GemSkillData d){return sheet.TryGetValue(key,out d);}
+    public bool CanAccessGemSkill(string key,Il2CppSystem.Nullable<byte> mask=null){if(mask==null)throw new NullReferenceException();return mask.value==GlobalManager.DLCMgr.GetLocalPurchasedDlcMask() && sheet[key].available;}
+    public GemSkillSheetAsset.GemSkillData GetGemPowerEntry(string k,int n){return n>0 && n<=sheet[k].skillMaxLevel?sheet[k]:null;}
+    public void GetSkillSheetDataBySlotType(GemSlotType slot,out Il2CppSystem.Collections.Generic.List<GemSkillSheetAsset.GemSkillData> a,out Il2CppSystem.Collections.Generic.List<GemSkillSheetAsset.GemSkillData> b) {
+        a=new Il2CppSystem.Collections.Generic.List<GemSkillSheetAsset.GemSkillData>();
+        b=new Il2CppSystem.Collections.Generic.List<GemSkillSheetAsset.GemSkillData>();
+        foreach(var data in sheet.Values)if(data.slotType==slot)a.Add(data);
+    }
+    public Il2CppSystem.Collections.Generic.List<UnKnownGemRuntimeData> drops=new Il2CppSystem.Collections.Generic.List<UnKnownGemRuntimeData>();
+    public int calls;
+    public bool TryGetDropGemList(ulong id,out Il2CppSystem.Collections.Generic.List<UnKnownGemRuntimeData> result){calls++;result=drops;return drops.Count>0;}
+ }
+ public class ItemMgr{
+    public List<object> spawned=new List<object>();
+    public Item CreateItemObjectAndDrop(object item,UnityEngine.Vector3 pos,ItemNetworkCtrl.ItemOwnerType owner,ulong id,UnityEngine.Vector3 offset,float y,float z){spawned.Add(item);return new Item();}
+ }
+ public enum ItemLevel{Level0}
+ public enum DoInjuryType{Normal}
+ public enum InjuryType{RealInvincible}
+ public enum StatValueType{TempShield,Atk_Add_0,Crit_Add_final,AtkSpd_Mul_0,Spd_Mul_0,FinalDamageScale,DodgeDist_Mul_1,CritDmg_Add_0,Def_Add_final}
+ public class Record{public int mDamageValue=12562,mTakeDamageValue=56,mOneHitDamage=784;}
+ public class StatsMgr{public List<Record> mAdventureRecordDataList=new List<Record>{new Record()};}
+ public class Charge{public int CurUseNum=0,MaxUseNum=1;public void FullCurCDValue(){CurUseNum=MaxUseNum;}}
+ public class Skill_Logic{public Charge CdLogic=new Charge();} public class SkillMock:Skill_Logic{public string LocFunc_GetNameText(){return "烈焰斩";}}
+ public class SkillsMock{public SkillMock GetSkillDataBySkillTypeStr(string key){return new SkillMock();}}
+ public class Settings{
+    public bool IsSinglePlayer=true,IsOnlineGame=false,IsLocalMulti=false,IsAdventureMode=true,IsLocalGame=true;
+    public GamePlayType mGamePlayerType=GamePlayType.Single;
+ }
+ public partial class Stage{public IntPtr Pointer=new IntPtr(43);}
+ public class StageMgr{public bool LoadingStage=false,IsInCamp=false;public Stage CurRoom=new Stage();}
+ public class PlayerMgr{public Player LocalPlayer=new Player();public bool IsLocalPlayerNull=false;public int PlayerCount=1;}
+ public class Player{
+    public ulong ID=5;
+    public IntPtr Pointer=new IntPtr(1);public bool IsInit=true,IsLocal=true,IsNetPlayer=false;
+    public Hero OwnerHero=new Hero();public BagSystem OwnBagSystem=new BagSystem();
+ }
+ public class Hero{public Power.PowerExecutor PowerExecutor=new Power.PowerExecutor();public Weapon SubWeapon=new Weapon(),LeftActiveProps=new Weapon(),RightActiveProps=new Weapon();public Weapon Weapon=new Weapon();public Armor Armor=new Armor();public bool IsAlive=true;public IntPtr Pointer=new IntPtr(2);public HeroRuntimeData RuntimeData=new HeroRuntimeData();public UnityEngine.Vector3 position;}
+ public class HeroRuntimeData{
+    public IntPtr Pointer=new IntPtr(12);public float guarded;
+    public void SetInjuryType(InjuryType t,int i,float f,bool b){guarded=f;}
+    public Dictionary<string,float> buffs=new Dictionary<string,float>();
+    public void AddAttributeChange(StatValueType t,float delta,float max,string source,bool a,bool b){buffs.Add(source,delta);}
+    public void RemoveAttributeChange(StatValueType t,string source,bool a,bool b){buffs.Remove(source);}
+    public float hp=136,CurMP=68,MaxMP=100,TempShield=30,CurFoodEnergy=65;
+    public float Crit=.23f,CritDmg=1.6f,AtkSpd=1.2f,Spd=5;public int Atk=47,ShowDef=18,MaxFoodEnergy=100;
+    public float GetCurrentHpValue(){return hp;}public float GetMaxHpValue(){return 180;}
+    public void ChangeCurrentHp(float n,DoInjuryType t,bool show,bool red,string source,bool ignore){hp+=n;}
+    public void ChangeCurrentMp(float n,bool fatigue,string source,bool skill){CurMP+=n;}
+    public void ChangeData(StatValueType t,float delta,string name){TempShield+=delta;}
+    public void ChangeFoodEnergy(float amount){CurFoodEnergy+=amount;}
+ }
+ public partial class BagSystem{
+    public bool IsInit=true,IsDestroying=false,IsLocalPlayerBagSystem=true;public int[] items={786,45,19,3,8,6};
+    public int Coin{get{return items[0];}} public int Crystal{get{return items[1];}}public int IronPowder{get{return items[2];}}
+    public int ExchangeStone{get{return items[3];}}public int Refresh_WeaponArmor{get{return items[4];}}
+    public int GetValue_Internal(ItemType t){return items[(int)t];}
+    public void ChangeCoin(float n){items[0]+=(int)n;}
+    public void ChangeValueItem(ItemType t,int n,bool b,ItemLevel lev){items[(int)t]+=n;}
+ }
+ public class GameSaveData{public bool IsInit=true; public IntPtr Pointer=new IntPtr(3);public int Coin=2560,CampTicket_UnLockActiveProp=24,DataIndex_Cache=0;}
+ public class SaveMgr{public GameSaveData MineData=new GameSaveData();}
+ public static class GlobalManager{
+    public static StatsMgr StatisticsMgr=new StatsMgr();
+    public static SkillsMock SkillMgr=new SkillsMock();
+    public static float TimeScale=1;
+    public static void SetTimeScale(float v){UnityEngine.Time.timeScale=TimeScale=v;}
+    public static DLCMgr DLCMgr=new DLCMgr();
+    public static ItemMgr ItemMgr=new ItemMgr();
+    public static EntityDataAssetMgr EntityDataAssetMgr=new EntityDataAssetMgr();
+    public static InscriptionMgr InscriptionMgr=new InscriptionMgr();
+    public static Settings GameRunningTimeSetting=new Settings();
+    public static StageMgr StageMgr=new StageMgr();
+    public static PlayerMgr PlayerMgr=new PlayerMgr();
+    public static SaveMgr GameSaveDataMgr=new SaveMgr();
+ }
+}
+namespace CastleSolo {
+    public static class Plugin {public static class Journal {public static void LogInfo(object o){} public static void LogWarning(object o){Console.WriteLine(o);}}}
+    internal static partial class Panel {
+    static string ClipText(){return "";}
+    
+    // renderer
+    static int checks;
+    static void Check(bool ok,string what){if(!ok)throw new Exception(what);checks++;}
+    static void Reject(Action a,string what){bool thrown=false;try{a();}catch{thrown=true;}Check(thrown,what);}
+    static void Render(int page){
+        buttons.Clear();
+        if(page<18)tab=page>=13?5:page>=7?4:page%4;
+        frame=new Bitmap(mini?MiniW:W,mini?MiniH:H);
+        using(g=Graphics.FromImage(frame)){
+            g.Clear(C(Ink));g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+            Draw();
+        }
+        frame.Save("panel"+page+".png",ImageFormat.Png);
+        frame.Dispose();
+    }
+    static void TestDrops() {
+        var rows=GlobalManager.EntityDataAssetMgr.data;
+        var spawned=GlobalManager.ItemMgr.spawned;
+        var player=GlobalManager.PlayerMgr.LocalPlayer;
+        var room=GlobalManager.StageMgr.CurRoom;
+        var ptr=room.Pointer;
+        var mode=GlobalManager.GameRunningTimeSetting;
+        var gems=GlobalManager.InscriptionMgr;
+        string[] titles={"琥珀吊坠","月光护符","火焰水晶","钢铁之心","风之羽","失落的金币","守护宝珠","冰霜戒指","月光之泪"};
+        for(int i=0;i<titles.Length;i++)rows.Add(new PassivePropsData("Example_"+(101+i),titles[i]));
+        rows.Add(rows[0]);
+        rows.Add(new ItemData(ItemType.PassiveProps,"locked","锁定"){unlocked=false});
+        rows.Add(new ItemData(ItemType.PassiveProps,"hidden","未完工"){IsFinished=false});
+        rows.Add(new ItemData(ItemType.PassiveProps,"blocked","不可掉落"){IsCanDrop=false});
+        rows.Add(new WeaponData("W_01","<b>练习长剑</b>"));
+        rows.Add(new ArmorData("A_01","练习护甲"));
+        group=0;ClearLoot();ReadBook();Check(found.Count==9,"catalog filters");Render(7);
+        Filter("月光");Check(found.Count==2,"name search");
+        Filter("example_101");Check(found.Count==1,"id search");
+        var first=found[0];
+        Lists.Toggle(StarList,first.id,100);Lists.Reload();onlyStars=true;Filter("");Check(found.Count==1,"favorites persist");
+        onlyStars=false;Filter("红色");Check(found.Count==9,"color search");Filter(first.id);SavePart();
+        Check(SetParts().Count==1,"treasure set");setIndex++;Check(SetParts().Count==0,"independent set");setIndex=0;
+        RequestDrop(first);Check(pending!=null && spawned.Count==0,"defer");Render(8);
+        var action=pending;pending=null;room.Pointer=new IntPtr(44);
+        Reject(()=>action(view),"room change");room.Pointer=ptr;
+        UnityEngine.Time.timeScale=0;Reject(()=>action(view),"pause");UnityEngine.Time.timeScale=1;
+        player.OwnerHero.position.x=float.NaN;Reject(()=>action(view),"bad pos");player.OwnerHero.position.x=0;
+        rows[0].unlocked=false;Reject(()=>action(view),"stale unlock");rows[0].unlocked=true;
+        Check(spawned.Count==0,"nothing dropped");
+        UnityEngine.Time.unscaledTime+=1;Execute(action);Check(spawned.Count==1 && spawned[0]==rows[0],"treasure");
+        Reject(()=>action(view),"cooldown");
+        for(int k=1;k<=2;k++){
+            group=k;ClearLoot();ReadBook();Check(found.Count==1 && found[0].type==kinds[k],"group");
+            if(k==1)Check(found[0].name=="练习长剑","cleanup");
+            UnityEngine.Time.unscaledTime+=1;Render(10+k);Drop(view,found[0],ptr);Check(spawned.Count==k+1,"gear");
+        }
+        group=1;ClearLoot();ReadBook();NextLevel();NextRare();NextPerk(0);SavePart();
+        setup=new Loadout();Recall();Check(setup.level==1 && setup.rare==2 && setup.enchant[0]=="烈焰","gear roundtrip");
+        Check(PrepareGear(rows[13],setup).CurItemRare==ItemRareType.Normal,"runtime grade");
+        group=2;ClearLoot();ReadBook();SavePart();Check(SetParts().Count==2,"equipment set");
+        UpgradeLive(true,false,IntPtr.Zero);var upgrade=pending;pending=null;Check(player.OwnerHero.Weapon.RuntimeData.CurItemLevel==0,"wait for upgrade");
+        upgrade(view);Check((int)player.OwnerHero.Weapon.RuntimeData.CurItemLevel==1,"direct upgrade");
+        group=0;ClearLoot();ReadBook();UnityEngine.Time.unscaledTime+=2;Deliver(view,SetParts(),ptr);Check(queue.Count==1,"pickup queued");
+        var bag=player.OwnBagSystem;bag.result=BagSystem.CheckPickUpType.WaitDropping;ProcessPickups();Check(queue.Count==1 && bag.taken==0,"wait for ground");
+        bag.result=BagSystem.CheckPickUpType.Succeed;ProcessPickups();Check(queue.Count==0 && bag.taken==1,"pickup");
+        UnityEngine.Time.unscaledTime+=2;Deliver(view,SetParts(),ptr);bag.result=BagSystem.CheckPickUpType.Full;ProcessPickups();Check(queue.Count==0 && bag.taken==1,"no room");
+        spawned.RemoveRange(3,2);
+        group=3;ClearLoot();UnityEngine.Time.unscaledTime+=1;status="单人冒险已就绪";Render(9);Check(gems.calls==0,"read only gem page");
+        UnityEngine.Time.unscaledTime+=1;Drop(view,null,ptr);Check(spawned.Count==3 && gems.calls==1,"empty gem");
+        gems.drops.Add(new UnKnownGemRuntimeData());gems.drops.Add(null);gems.drops.Add(new UnKnownGemRuntimeData(){Data=rows[0]});gems.drops.Add(new UnKnownGemRuntimeData());
+        UnityEngine.Time.unscaledTime+=1;Drop(view,null,ptr);Check(spawned.Count==5 && spawned[3]==gems.drops[0] && spawned[4]==gems.drops[3],"native gem batch");
+        RequestDrop(null);action=pending;pending=null;
+        mode.IsOnlineGame=true;Execute(action);Check(gems.calls==2 && spawned.Count==5 && view==null,"online denied");
+        mode.IsOnlineGame=false;Refresh();backed=true;
+        group=0;ClearLoot();status="单人冒险已就绪";UnityEngine.Time.unscaledTime+=1;
+    }
+    static void TestGems(){
+        var mgr=GlobalManager.InscriptionMgr;
+        var bag=mgr.InscriptionGemList;
+        var mode=GlobalManager.GameRunningTimeSetting;
+        var stage=GlobalManager.StageMgr;
+        string[] names={"生命值","剑客精粹 I","法力值","坚韧","投掷强化","游侠精粹 I","救赎","法力获取","巫术","老练","法师精粹 II","护卫精粹 I","禁止","古代"};
+        for(int i=0;i<names.Length;i++){
+            string id="skill"+i;
+            mgr.sheet[id]=new GemSkillSheetAsset.GemSkillData{powerType=id,skillName=names[i],slotType=i==13?GemSlotType.Ancient:i<2?GemSlotType.Square:(GemSlotType)(i%4),available=i!=12};
+        }
+        foreach(var row in mgr.sheet.Values)mgr._gemSkillSheetData.gemSkillDataSheet.Add(row);
+        Reject(()=>mgr.CanAccessGemSkill("skill0"),"old nullable bug");
+        LoadGems();Check(skills.Count==12 && owned.Count==0 && !ValidSpec(draft),"empty bag catalog");
+        TestBundle();LoadGems();Check(Picture(),"preset still available");
+        var hp=draft.first;var sword=draft.second;
+        ClearGems();LoadGems();Check(picker==1 && !templates && draft.first==null,"default first");
+        hp=skills.Find(x=>x.key=="skill0");sword=skills.Find(x=>x.key=="skill1");
+        ChooseSkill(hp);Check(picker==2 && draft.first==hp,"auto next");
+        ChooseSkill(hp);Check(!ValidSpec(draft),"duplicate click");
+        ChooseSkill(sword);Check(ValidSpec(draft) && draft.second==sword,"second pick");
+        picker=1;ChooseSkill(sword);Check(draft.first==sword && draft.second==null,"switch");
+        for(int k=0;k<9;k++)skills.Add(hp);
+        GemFilter("");TurnGems(1);Check(gemPage==1,"list pages");TurnGems(1);Check(gemPage==1,"page bounds");
+        TurnGems(-1);Check(gemPage==0,"back");
+        Check(Compact("剑客精粹 Ⅰ")=="剑客精粹I","roman numbers");
+        for(int i=0;i<6;i++)Gem.GenerateNewGemAndSaveIntoPlayerData("skill"+(i*2),5,"skill"+(i*2+1),i%3+3);
+        mgr.writes=0;
+        ClearGems();Render(13);
+        bag[2].favorite=true;bag[3].worn=true;bag[4].IsSelectCompose=true;
+        gemSchool=3;shapeFilter=1;var suggestion=SuggestPair();Check(ValidSpec(suggestion) && suggestion.first.shape==GemSlotType.Square,"recommend by shape");
+        gemSchool=4;shapeFilter=0;
+        OpenStones();Check(stones.Count==6 && stones[2].locked=="已收藏" && stones[3].locked=="已镶嵌" && stones[4].locked=="熔炼中","protected");
+        FilterStones("剑客");Check(shownStones.Count==1,"search existing");FilterStones("");
+        MarkStone(stones[0]);MarkStone(stones[1]);MarkStone(stones[2]);Check(markedStones.Count==2,"multi");Render(28);
+        AskEdit(true);var multi=pending;pending=null;Check(multi!=null && bag[0].SubSkillLevel==3,"pending edits");
+        bag[1].worn=true;Reject(()=>multi(view),"new equip");bag[1].worn=false;
+        Check(bag[0].SubSkillLevel==3,"preflight");
+        mgr.failRefresh=true;Reject(()=>multi(view),"rollback");Check(bag[0].SubSkillLevel==3 && bag[1].SubSkillLevel==4,"recover originals");
+        multi(view);Check(bag[0].SubSkillLevel==5 && bag[1].SubSkillLevel==5 && mgr.writes==0,"upgrade two in place");
+        StartEdit(stones[0]);draft.b=3;Render(29);AskEdit(false);var one=pending;pending=null;
+        mode.IsOnlineGame=true;Reject(()=>one(view),"online edit");mode.IsOnlineGame=false;
+        one(view);Check(bag.Count==6 && bag[0].SubSkillLevel==3 && bag[0].DataHashID==1,"single edit");
+        StartEdit(stones[1]);draft.b=4;AskEdit(false);one=pending;pending=null;one(view);
+        bag[2].favorite=bag[3].worn=bag[4].IsSelectCompose=false;ClearGems();LoadGems();
+        Check(owned.Count==6 && gemCount==6 && mgr.writes==0,"nonmutating inventory");
+        Check(Picture() && draft.first.key=="skill0" && draft.second.key=="skill1" && draft.a==5 && draft.b==3,"picture match");
+        status="已选好两条，点击下方名称可以重新选";Render(14);GemMode(true,false);Render(15);Template(owned[0]);
+        Check(!templates && draft.first==owned[0].first && draft!=owned[0],"copy by value");
+        GemFilter("剑客");Check(available.Count==1,"gem search");GemFilter("");shapeFilter=1;GemFilter("");Check(available.TrueForAll(x=>x.shape==GemSlotType.Square),"shape");
+        MaxGem();Check(draft.a==5 && draft.b==5,"double five");StarGem();GemMode(true,true);Check(chosen.Count==1 && chosen[0].b==5,"favorite pair");
+        GemMode(false,false);Picture();var v=draft;
+        Check(!ValidSpec(new Spec(v.first,5,v.first,3)),"duplicate skill");
+        Check(!ValidSpec(new Spec(v.first,2,v.second,5)),"order");
+        Check(!ValidSpec(new Spec(v.first,6,v.second,5)),"special");
+        Check(!ValidSpec(new Spec(v.first,5,v.second,0)),"zero");
+        AskGem();Check(pending!=null && mgr.writes==0,"confirmation only");Render(16);
+        var add=pending;pending=null;
+        Reject(()=>MakeGem(view,v,5),"bag changed");
+        mgr.sheet["skill0"].available=false;Reject(()=>add(view),"access changed");mgr.sheet["skill0"].available=true;
+        mgr.sheet["skill0"].skillMaxLevel=4;Reject(()=>add(view),"max changed");mgr.sheet["skill0"].skillMaxLevel=5;
+        stage.IsInCamp=false;Reject(()=>add(view),"combat");stage.IsInCamp=true;
+        mode.IsOnlineGame=true;Reject(()=>add(view),"coop");mode.IsOnlineGame=false;
+        view.save.DataIndex_Cache=2;Reject(()=>add(view),"slot changed");view.save.DataIndex_Cache=0;
+        Check(mgr.writes==0,"invalid never writes");
+        var original=bag[0];backed=true;
+        draft.a=4;Execute(add);Check(mgr.writes==1 && bag.Count==7 && bag[6].MainSkillLevel==5 && bag[6].SubSkillLevel==3 && bag[6].MainSkillPowerType=="skill0" && bag[6].SubSkillPowerType=="skill1","snapshot confirmed");
+        Check(ReferenceEquals(original,bag[0]) && bag[0].DataHashID!=bag[6].DataHashID && !gemUncertain && gemCount==7,"distinct without replacement");
+        Reject(()=>MakeGem(view,v,7),"repeat cooldown");
+        for(int i=1;i<=3;i++){
+            UnityEngine.Time.unscaledTime+=2;Gem.behavior=i;ClearGems();LoadGems();
+            Picture();MakeGem(view,draft,gemCount);Check(gemUncertain,"ambiguous response "+i);
+            LoadGems();AskGem();Check(gemUncertain && pending==null,"cannot repeat "+i);
+        }
+        Gem.behavior=0;ClearGems();LoadGems();Picture();UnityEngine.Time.unscaledTime+=2;
+        int startCount=gemCount;GemRun(view,draft,gemCount,5);Check(gemCount==startCount+5,"gem batch");
+        Reject(()=>GemRun(view,draft,gemCount,100),"batch limit");
+        Gem.behavior=1;UnityEngine.Time.unscaledTime+=2;int prev=mgr.writes;GemRun(view,draft,gemCount,10);
+        Check(mgr.writes==prev+1 && gemUncertain,"stop after ambiguous gem");Gem.behavior=0;
+        ClearGems();mgr.sheet["skill1"].skillName="剑客精粹 II";LoadGems();
+        Check(!Picture() && !ValidSpec(draft),"no substitution");ClearGems();
+    }
+    static void Tests(){
+        Check(Stat((EquipmentStatValueType)3,55).Trim()=="攻击 55","attack label");
+        Check(Stat((EquipmentStatValueType)4,154).Trim()=="生命 154","hp label");
+        Check(Stat((EquipmentStatValueType)15,0.3f).Trim()=="攻速 30%","speed label");
+        Check(Stat((EquipmentStatValueType)31,4).Trim()=="冰攻 4","element label");
+        string temp=Path.GetFullPath("sim-"+Guid.NewGuid().ToString("N"));
+        string data=Path.Combine(temp,"saves"),folder=Path.Combine(temp,"backups");
+        Lists.Folder=Path.Combine(temp,"prefs");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(Path.Combine(data,"123456"));
+        Directory.CreateDirectory(Path.Combine(data,"History_0","123456"));
+        string file=Path.Combine(data,"123456","SaveData_0");
+        string historic=Path.Combine(data,"History_0","123456","History_0_3");
+        File.WriteAllText(file,"old");
+        File.WriteAllText(historic,"history");
+        File.WriteAllText(Path.Combine(data,"SaveData_0"),"legacy");
+        File.WriteAllText(Path.Combine(data,"unrelated.txt"),"ignore");
+        var before=Archive.Snapshot(data,folder,"测试");
+        Check(Archive.Verify(before).Count==3,"profile");
+        Check(Archive.List(folder).Count==1,"list");
+        File.WriteAllText(file,"changed");
+        File.WriteAllText(historic,"other");
+        File.WriteAllText(Path.Combine(data,"SaveData_3"),"extra");
+        if(Archive.Playing()){
+            Reject(()=>Archive.Restore(data,folder,before),"live game blocks restore");
+            Check(File.ReadAllText(file)=="changed","live game left mock save intact");
+            Console.WriteLine("Game running. Tested restore guard, skipped offline restoration cases.");
+        }else{
+        Archive.Restore(data,folder,before);
+        Check(File.ReadAllText(file)=="old","restored");
+        Check(File.ReadAllText(historic)=="history","history");
+        Check(File.ReadAllText(Path.Combine(data,"SaveData_0"))=="legacy","legacy");
+        Check(File.ReadAllText(Path.Combine(data,"SaveData_3"))=="extra","preserve new");
+        Check(File.ReadAllText(Path.Combine(data,"unrelated.txt"))=="ignore","non-save");
+        Check(Archive.List(folder).Count==2,"backup before restore");
+        File.WriteAllText(Path.Combine(before,"123456","SaveData_0"),"corrupt");
+        Reject(()=>Archive.Restore(data,folder,before),"corrupt");
+        Check(File.ReadAllText(file)=="old","unchanged");
+        }
+        foreach(string n in new[]{"../SaveData_0","/SaveData_0","foo/SaveData_0","SaveData_0.dll","123//Manual","History_1/../Manual","567/GameSettings/","123/History_0_1","X:Manual"})Check(!Archive.Allowed(n),n);
+        foreach(string n in new[]{"SaveData_0_InterruptSave","SaveData_2_Backup","StatisticsValue","123/PlayerPrefs","History_0/123/History_0_1","SaveData_3_AdventureRecord","Manual","123/Achievement","123/SaveData_0_BetaTest"})Check(Archive.Allowed(n),n);
+        Reject(()=>Rules.Sum(2,-1,10),"negative");Reject(()=>Rules.Sum(int.MaxValue,1,100),"overflow");
+        Reject(()=>Rules.Gap(float.NaN,100),"non-number");
+        Check(Rules.Gap(400,200)==0,"overheal");
+        var kb=UnityEngine.InputSystem.Keyboard.current;
+        Tick();Check(!show && view==null,"inactive on startup");
+        show=true;kb.f10Key.wasPressedThisFrame=true; Tick();Check(!show,"hide");
+        Shortcut(10);Check(!show,"deduplicate two input paths");
+        UnityEngine.Time.unscaledTime=.3f;Tick();Check(show,"reopen");kb.f10Key.wasPressedThisFrame=false;
+        kb.f9Key.wasPressedThisFrame=true;UnityEngine.Time.unscaledTime=.6f;Tick();Check(mini && show,"mini by keyboard");
+        Shortcut(9);Check(mini,"dedupe mini");
+        UnityEngine.Time.unscaledTime=.9f;Tick();kb.f9Key.wasPressedThisFrame=false;Check(show && !mini,"expand mini");
+        UnityEngine.Time.unscaledTime=1.2f;kb.f9Key.isPressed=true;Tick();Check(mini,"held edge");
+        UnityEngine.Time.unscaledTime=1.6f;Tick();Check(mini,"ignore hold");kb.f9Key.isPressed=false;Tick();ToggleMini();
+        Refresh();Check(RunReady,"single");var h=view.hero;
+        status="单人冒险已就绪"; Render(0);Render(1);
+        backed=true;
+        Execute(Heal);Check(h.hp==180,"hp");Execute(Heal);Check(h.hp==180,"hp capped");
+        Execute(Mana);Check(h.CurMP==100,"mp");
+        Execute(Shield);Check(h.TempShield==80,"shield");
+        Execute(Food);Check(h.CurFoodEnergy==100,"food");
+        for(int k=0;k<6;k++){int start=Count(view,k);Execute(s=>Give(s,k,1));Check(Count(view,k)==start+1,"bag "+k);}
+        var mode=GlobalManager.GameRunningTimeSetting;
+        var pm=GlobalManager.PlayerMgr;var p=pm.LocalPlayer;
+        var stage=GlobalManager.StageMgr;
+        h.hp=1;h.CurMP=1;autoHeal=autoMp=true;
+        UnityEngine.Time.unscaledTime=5; Tick();Check(h.hp==180 && h.CurMP==100,"automatic");
+        TestDrops();TestNew();
+        Navigate(4);group=0;ClearLoot();ReadBook();
+        var hold=p.OwnBagSystem.held;var db=GlobalManager.EntityDataAssetMgr.data;
+        for(int i=0;i<6;i++)hold.Add(new Item{Pointer=new IntPtr(i+1),RuntimeData=new ItemRuntimeData{Data=db[i]}});
+        treasury=true;ScanHoldings();Check(held.Count==6,"treasury count");Render(25);
+        var needs=new List<Intent>{new Intent(kinds[0],db[0].ID,null),new Intent(kinds[0],db[7].ID,null),new Intent(kinds[0],db[7].ID,null)};
+        Check(Needed(needs,held).Count==1,"missing only");
+        RequestMissing(needs);Check(pending!=null,"missing confirmation");pending=null;
+        UnityEngine.Time.unscaledTime+=3;RequestHold(held[0],-1);var toss=pending;pending=null;
+        Check(hold.Count==6 && toss!=null,"no immediate remove");
+        hold[0].Pointer=new IntPtr(81);Reject(()=>toss(view),"old target");hold[0].Pointer=new IntPtr(1);
+        var pd=(PassivePropsData)db[0];pd.IsCurse=true;Reject(()=>toss(view),"curse");pd.IsCurse=false;
+        toss(view);Check(hold.Count==5 && hold[0].RuntimeData.Data==db[1],"one discard");
+        UnityEngine.Time.unscaledTime+=3;ScanHoldings();treasury=false;
+        backed=true;Navigate(0);advanced=true;Render(19);
+        for(int i=0;i<7;i++){SetBoost(view,i,1);SetBoost(view,i,2);}
+        Check(h.buffs.Count==6 && GlobalManager.TimeScale==1.5f,"independent modifiers");
+        fullMp=charge=invulnerable=true;h.CurMP=0;
+        BoostTick();Check(h.CurMP==100 && p.OwnerHero.Weapon.SkillLogic.CdLogic.CurUseNum==1 && h.guarded>0,"continuous helpers");
+        ReadDamage();Check(damage==12562 && taken==56,"damage");
+        advanced=false;Navigate(4);group=1;ClearLoot();ReadBook();
+        Check(categories.Contains("可附魔"),"perk weapons");
+        Filter("烈焰斩");Check(found.Count==1,"skill lookup");
+        setup=Best(focus);Check(setup.level==2 && setup.rare==5,"highest allowed");
+        status="对比显示当前装备与预选装备的基础属性";p.OwnerHero.Weapon.RuntimeData.Data=GlobalManager.EntityDataAssetMgr.data[13];
+        Check(Equipped(1).Contains("练习长剑"),"comparison");
+        comparing=true;Render(20);comparing=false;
+        forging=true;Render(26);tuning=true;
+        tuneDraft[0]=35;tuneDraft[1]=25;tuneDraft[2]=50;Render(27);
+        var gear=p.OwnerHero.Weapon;var room=stage.CurRoom.Pointer;
+        Reject(()=>ApplyTune(view,0,room,IntPtr.Zero,tuneDraft),"stale equip");
+        ApplyTune(view,0,room,gear.Pointer,tuneDraft);Check(HasTuning && h.buffs.Count==9,"gear bonuses");
+        gear.Pointer=new IntPtr(80);CheckTune();Check(!HasTuning && h.buffs.Count==6,"swap clears only equipment");
+        forging=tuning=false;
+        Pin(6);Pin(4);Pin(5);Pin(0);Check(QuickPage(0)==6 && QuickPage(2)==5 && pins.Count==3,"pin limit");options=true;theme=2;Render(21);options=false;
+        Navigate(6);ToggleMini();Render(22);ToggleMini();
+        SwitchKey(0);Check(keys[0]==7 && keys[1]==6,"key swap");
+        preferences=false;Lists.Reload();Preferences();Check(pins.Count==3 && theme==2 && keys[0]==7,"settings persisted");
+        SwitchKey(0);theme=0;StorePrefs();
+        school=0;custom=false;Compose();Check(lineup.Count>=2,"matched build");
+        RequestBuild();Check(pending!=null,"build confirm");pending=null;
+        var requests=new List<Intent>(planItems);var dest=stage.CurRoom.Pointer;
+        var freeze=GlobalManager.ItemMgr.spawned.Count;
+        UnityEngine.Time.unscaledTime+=3;
+        stage.CurRoom.Pointer=new IntPtr(254);
+        Reject(()=>Deliver(view,requests,dest),"stale room");stage.CurRoom.Pointer=dest;
+        var d=Lookup(requests[0].type,requests[0].id);d.unlocked=false;
+        Reject(()=>Deliver(view,requests,dest),"locked plan");
+        Check(GlobalManager.ItemMgr.spawned.Count==freeze,"no partial before validation");d.unlocked=true;
+        Deliver(view,requests,dest);Check(GlobalManager.ItemMgr.spawned.Count==freeze+requests.Count,"combined build");
+        autoHeal=autoMp=true;
+        mode.IsOnlineGame=true;h.hp=1;Execute(Heal);Check(h.hp==1 && view==null && !autoHeal && !autoMp,"cancel on switching");
+        Check(!Active && h.buffs.Count==0 && GlobalManager.TimeScale==1,"cleanup on exit");
+        mode.IsOnlineGame=false;mode.mGamePlayerType=GamePlayType.OnlineMulti;Check(Session.Read()==null,"online single host");
+        mode.mGamePlayerType=GamePlayType.LocalMulti;Check(Session.Read()==null,"couch");
+        mode.mGamePlayerType=GamePlayType.Single;mode.IsSinglePlayer=false;Check(Session.Read()==null,"not single");mode.IsSinglePlayer=true;
+        mode.IsLocalMulti=true;Check(Session.Read()==null,"local multi");mode.IsLocalMulti=false;
+        mode.IsLocalGame=false;Check(Session.Read()==null,"not local");mode.IsLocalGame=true;
+        mode.IsAdventureMode=false;Check(Session.Read()==null,"non-adventure");mode.IsAdventureMode=true;
+        pm.PlayerCount=2;Check(Session.Read()==null,"player count");pm.PlayerCount=1;
+        p.IsNetPlayer=true;Check(Session.Read()==null,"remote player");p.IsNetPlayer=false;
+        stage.LoadingStage=true;Check(Session.Read()==null,"loading");stage.LoadingStage=false;
+        p.OwnerHero.IsAlive=false;Check(Session.Read()==null,"dead");p.OwnerHero.IsAlive=true;
+        p.OwnBagSystem.IsLocalPlayerBagSystem=false;Check(Session.Read()==null,"other bag");p.OwnBagSystem.IsLocalPlayerBagSystem=true;
+        stage.IsInCamp=true;Refresh();Check(!CampReady && warming!=null,"camp loading guard");
+        UnityEngine.Time.unscaledTime+=3;Refresh();Check(!CampReady,"still waiting");
+        mode.IsOnlineGame=true;Refresh();Check(warming==null && view==null,"cancel stale warmup");
+        mode.IsOnlineGame=false;Refresh();UnityEngine.Time.unscaledTime+=4.2f;Refresh();Check(CampReady,"camp");
+        Reject(()=>Drop(view,null,stage.CurRoom.Pointer),"camp denies gems");Render(10);
+        Render(2);
+        TestGems();LoadGems();
+        for(int j=0;j<8;j++)GlobalManager.EntityDataAssetMgr.data.Add(new PassivePropsData("b"+j,new[]{"狩猎徽章","轻羽","双刃箭头","远行护符","风之弓","疾风披肩","猎鹰之眼","白银箭袋"}[j]){ClassificationDataList=new List<Classification>{new Classification{mClassification="远程"}}});
+        GlobalManager.EntityDataAssetMgr.data.Add(new WeaponData("Bow","晚风长弓"){WeaponType="弓箭"});
+        Navigate(6);school=7;custom=false;setIndex=2;ForgetBuild();
+        int beforeGems=GlobalManager.InscriptionMgr.writes;
+        for(int j=0;j<8;j++){school=j;Compose();Check(planItems.Count<=8 && planItems.TrueForAll(x=>x.id!="locked"),"preset "+j);}
+        school=7;Compose();Check(ValidSpec(planGem),"recommended gem");
+        status="营地预览  ·  选择卡片可查看详细属性";Render(18);
+        var oldIds=planItems.ConvertAll(x=>x.id);
+        SaveBuild();Lists.Reload();Compose();
+        Check(custom && ValidSpec(planGem) && oldIds.SequenceEqual(planItems.ConvertAll(x=>x.id)),"reload all");
+        theme=1;Render(23);theme=0;
+        EditGem();Check(tab==5 && ValidSpec(draft) && Code(draft)==Code(planGem) && gemBatch==1,"preview only");
+        RequestBuild();Check(pending==null && GlobalManager.InscriptionMgr.writes==beforeGems,"no generation");
+        Lists.Put(PlanKey(1),new List<string>{"malformed"});Compose();Check(missing==1,"malformed gear");
+        Navigate(4);group=1;ClearLoot();ReadBook();Render(24);
+        setIndex=0;
+        snapshots.Add("20261227_164552_010_手动_6c870a");snapshots.Add("20261227_153014_820_首次修改_387d2c");snapshots.Add("20261226_212006_223_手动_b129d3");
+        status="备份完成  ·  已校验 32 个文件";Render(3);
+        backed=true;
+        Execute(s=>Supply(s,0,500,2560));Check(CampValue(view,0)==3060,"camp currency");
+        Reject(()=>Supply(view,0,500,2560),"stale");
+        Execute(s=>Supply(s,1,5,24));Check(CampValue(view,1)==29,"camp material");
+        Ask("营地钱币  3060 → 3160。修改后请让游戏正常存档。",s=>Supply(s,0,100,3060));Render(6);
+        mode.IsOnlineGame=true;Refresh();Check(pending==null && view==null,"pending reset");
+        status="等待单人冒险";Render(4);
+        Render(17);
+        show=true;Shutdown();Tick();Check(closing && !show && view==null && pending==null,"stopped on quit");
+        Console.WriteLine("Passed "+checks+" checks / "+hits+" UI bounds / 35 views");
+    }
+    static int Main(){try{Tests();return 0;}catch(Exception e){Console.WriteLine(e);return 1;}}
+    }
+}

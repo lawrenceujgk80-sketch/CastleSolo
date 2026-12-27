@@ -1,0 +1,14 @@
+/loader/
+/out/
+/test-out/
+/dist/
+__pycache__/
+*.dll
+*.exe
+*.log
+*.zip
+*.sav
+*.pdb
+*.dmp
+.vs/
+.vscode/

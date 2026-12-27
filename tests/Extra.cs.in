@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using LC2;
+using UnityEngine;
+namespace LC2.Power{
+ public class PowerBase{public IntPtr Pointer=new IntPtr(92);public bool IsEnable=true;}
+ public static class PowerEntryUtils{public static PowerEntry PowerEntry_Battle_DodgeCoolDown=new PowerEntry("dodge");}
+ public enum HideCounterType{CanNotDodge}
+ public class PowerExecutor{
+  public IntPtr Pointer=new IntPtr(71); public PowerBase current=new PowerBase();
+  public bool TryGetPower(PowerEntry e,out PowerBase p){p=current;return p!=null;}
+  public int counter; public int Counter_GetCurValue(string id){return counter;}
+ }
+}
+namespace LC2{
+ public class ExhaustPropsData:ItemData{
+  public bool IsPotion;public new string EffectIntroText(Player player){return "示例效果 · 恢复生命";}
+  public ExhaustPropsData(bool potion):base(ItemType.ExhaustProps,potion?"potion":"supply",potion?"治疗药水":"应急补给"){IsPotion=potion;}
+ }
+ public class Entity{public enum TeamIDType{Monster,Monster_1,Player}}
+ public class Monster:Entity{
+  public IntPtr Pointer;public bool IsSpawned=true,IsAlive=true,IsDying,IsPLSummonCreature;
+  public float TimeScale=1;public TeamIDType TeamID;public Monster(int id){Pointer=new IntPtr(id);}
+ }
+ public partial class Stage{
+  public enum RoomStatus{Battle,Done}
+  public RoomStatus CurRoomStatus;
+  public class WaveMonsterData{public List<Monster> mUsingMonsterList=new List<Monster>();}
+  public Dictionary<int,WaveMonsterData> _waveMonsterDataDic=new Dictionary<int,WaveMonsterData>();
+  public bool IsMonsterInUsing(Monster m){return true;}
+  public int killed;
+  public int GetAliveMonsterCount(){return 6;}
+  public void KillAllMonster(){killed++;}
+ }
+}
+namespace CastleSolo{
+ internal static partial class Panel{
+  static void TestNew(){
+   Time.unscaledTime+=3;Navigate(0);battlePanel=2;
+   var room=GlobalManager.StageMgr.CurRoom;var id=room.Pointer;
+   var h=GlobalManager.PlayerMgr.LocalPlayer.OwnerHero;
+   var owner=h.PowerExecutor;
+   var wave=new Stage.WaveMonsterData();room._waveMonsterDataDic.Add(1,wave);
+   var targets=wave.mUsingMonsterList;
+   targets.AddRange(new[]{new Monster(41){TimeScale=.6f},new Monster(42){IsPLSummonCreature=true},
+    new Monster(43){IsDying=true},new Monster(44){TeamID=Entity.TeamIDType.Player},new Monster(45){TimeScale=0}});
+   Time.timeScale=0;Reject(()=>ToggleSpecial(view,1,id),"paused");Time.timeScale=1;
+   var mode=GlobalManager.GameRunningTimeSetting;
+   mode.IsOnlineGame=true;Reject(()=>ToggleSpecial(view,2,id),"online");mode.IsOnlineGame=false;
+   owner.counter=1;ToggleSpecial(view,0,id);Check(!freeDodge,"block cooldown");owner.counter=0;
+   ToggleSpecial(view,0,id);Check(freeDodge && !owner.current.IsEnable,"dodge bypass");
+   ToggleSpecial(view,1,id);Check(readySkills==4 && h.SubWeapon.SkillLogic.CdLogic.CurUseNum==1,"all slots");
+   ToggleSpecial(view,2,id);Check(frozen.Count==1 && targets[0].TimeScale==0 && targets[1].TimeScale==1,"freeze targets");
+   targets.Add(new Monster(52));PulseSpecials();Check(frozen.Count==2,"new wave");
+   Render(30);room.Pointer=new IntPtr(72);PulseSpecials();room.Pointer=id;
+   Check(!ExtraActive && owner.current.IsEnable && targets[0].TimeScale==.6f && targets[4].TimeScale==0,"restore");
+   ToggleSpecial(view,2,id);AskClear();Shortcut(keys[2]);
+   Check(!freeze && pending==null && targets[0].TimeScale==.6f,"stop during prompt");
+   AskClear();Check(pending!=null && room.killed==0,"clear needs approval");
+   var act=pending;pending=null;room.CurRoomStatus=Stage.RoomStatus.Done;
+   Reject(()=>act(view),"finished room");room.CurRoomStatus=Stage.RoomStatus.Battle;
+   AskClear();act=pending;pending=null;act(view);Check(room.killed==1,"single room");
+   AskClear();Check(pending==null,"clear debounce");
+   battlePanel=3;status="实时统计  ·  每半秒采样";ReadDamage();SampleDamage(id,1,100);SampleDamage(id,2,173);
+   Check(dps==73,"dps");Render(31);mini=meterMini=true;Render(32);
+   Time.timeScale=0;Time.unscaledTime+=1;Shortcut(9);
+   Check(!meterMini && !mini && show,"expand paused meter with F9");
+   Time.unscaledTime+=.4f;MiniKeyDown();Check(mini,"press while paused");
+   Time.unscaledTime+=.5f;MiniKeyUp();Check(mini,"release after hold");
+   MiniKeyUp();Check(mini,"GUI and input release together");
+   Time.unscaledTime+=.4f;MiniKeyUp();Check(!mini,"missing press recovery");
+   MiniKeyUp();Check(!mini,"release debounce");
+   Time.unscaledTime+=.4f;keys[3]=6;MiniKeyUp();Check(!mini,"remapped F9");keys[3]=9;
+   Time.timeScale=1;
+   for(int i=3;i<=8;i++)SampleDamage(id,i,173);Check(dps==0,"rolling");
+   SampleDamage(id,9,50);Check(dps<0,"decrease");SampleDamage(IntPtr.Zero,10,-1);Check(history.Count==0,"no record");
+   ResetMeter();battlePanel=0;Navigate(4);
+   var db=GlobalManager.EntityDataAssetMgr.data;int was=db.Count;
+   db.Add(new ItemData(ItemType.ActiveProps,"belt","训练腰带"));db.Add(new ItemData(ItemType.Food,"apple","苹果"));
+   db.Add(new ExhaustPropsData(true));db.Add(new ExhaustPropsData(false));
+   db.Add(new ItemData(ItemType.Food,"locked","锁定"){unlocked=false});
+   for(int j=0;j<4;j++){LoadSupply(j);Check(j==1?found.Count==2:found.Count==1 && focus.family==supplyNames[j],"supply type");}
+   LoadSupply(1);Filter("药水");Check(found.Count==1 && focus.family=="药水","potion in all");
+   db.RemoveAt(was+3);LoadSupply(1);Check(found.Count==1 && focus.family=="药水","potion-only catalogue");
+   Check(ItemIntro(focus).Contains("恢复生命"),"potion introduction");
+   Lists.Toggle(StarKey(focus),focus.id,1000);LoadSupply(2);onlyStars=true;Filter("");
+   Check(found.Count==1,"potion favorite in both tabs");
+   Lists.Toggle(StarKey(focus),focus.id,1000);LoadSupply(1);Render(35);
+   LoadSupply(2);Render(33);amountIndex=1;AskSupply();act=pending;pending=null;
+   var spawned=GlobalManager.ItemMgr.spawned;int start=spawned.Count;
+   Check(act!=null,"drop confirmation");mode.IsOnlineGame=true;Reject(()=>act(view),"online supply");mode.IsOnlineGame=false;
+   act(view);Check(spawned.Count==start+3 && queue.Count==0,"manual supplies");
+   spawned.RemoveRange(start,3);db.RemoveRange(was,db.Count-was);ClearLoot();Time.unscaledTime+=3;
+  }
+  static void TestBundle(){
+   var mgr=GlobalManager.InscriptionMgr;var bag=mgr.InscriptionGemList;int old=tab;
+   Navigate(6);OpenGemSet();var rows=SelectedGems();
+   Check(rows.Count==4 && rows.TrueForAll(ValidSpec),"four pairs");Render(34);
+   RollStone(0);Check(bundle[0].Text!=rows[0].Text,"reroll");includeStone[2]=false;
+   Check(SelectedGems().Count==3,"toggle");AskSet();Check(pending!=null && bag.Count==0,"preview no writes");
+   var act=pending;pending=null;Reject(()=>WriteSet(view,new List<Spec>{rows[0],rows[0]},0),"duplicate slots");
+   Reject(()=>WriteSet(view,rows,1),"stale count");Check(mgr.writes==0,"prechecks");
+   act(view);Check(bag.Count==3 && mgr.writes==3,"selected only");
+   bag.Clear();mgr.writes=0;gemTime=0;Gem.behavior=1;WriteSet(view,rows,0);
+   Check(gemUncertain && mgr.writes==1,"stop unknown");Gem.behavior=0;mgr.writes=0;gemTime=0;
+   ClearGems();Navigate(old);
+  }
+ }
+}
